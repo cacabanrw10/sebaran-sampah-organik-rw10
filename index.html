@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peta Sebaran Sampah Organik RW 10 - Cacaban</title>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        /* ===== RESET & GLOBAL ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f5f6fa;
+            overflow: hidden;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: linear-gradient(135deg, #1a3c34 0%, #2d5a4e 100%);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+
+        .header h1 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            text-align: center;
+            padding: 0 50px;
+        }
+
+        /* ===== MAIN CONTAINER ===== */
+        .main-container {
+            display: flex;
+            margin-top: 60px;
+            height: calc(100vh - 110px);
+        }
+
+        /* ===== MAP ===== */
+        #map {
+            flex: 1;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* ===== SIDEBAR ===== */
+        .sidebar {
+            position: fixed;
+            right: 0;
+            top: 60px;
+            width: 320px;
+            height: calc(100vh - 110px);
+            background: white;
+            box-shadow: -5px 0 20px rgba(0,0,0,0.1);
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+            z-index: 999;
+            overflow-y: auto;
+        }
+
+        .sidebar.active {
+            transform: translateX(0);
+        }
+
+        .sidebar-content {
+            padding: 20px;
+        }
+
+        .sidebar-header {
+            background: linear-gradient(135deg, #1a3c34 0%, #2d5a4e 100%);
+            color: white;
+            padding: 15px 20px;
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        /* ===== TOGGLE BUTTON ===== */
+        .toggle-sidebar {
+            position: fixed;
+            right: 20px;
+            top: 75px;
+            width: 45px;
+            height: 45px;
+            background: linear-gradient(135deg, #1a3c34 0%, #2d5a4e 100%);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            z-index: 1001;
+            box-shadow: 0 4px 15px rgba(26, 60, 52, 0.4);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .toggle-sidebar:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(26, 60, 52, 0.5);
+        }
+
+        .toggle-sidebar.active {
+            right: 335px;
+        }
+
+        /* ===== STATS CARDS ===== */
+        .stats-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            color: white;
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
+        }
+
+        .stat-card.secondary {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            font-weight: 400;
+            opacity: 0.9;
+        }
+
+        /* ===== LEGEND ===== */
+        .legend {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .legend-title {
+            font-weight: 600;
+            color: #1a3c34;
+            margin-bottom: 12px;
+            font-size: 0.9rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .legend-color.green { background-color: #27ae60; }
+        .legend-color.yellow { background-color: #f39c12; }
+        .legend-color.red { background-color: #e74c3c; }
+
+        /* ===== RT LIST ===== */
+        .rt-list {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .rt-list-title {
+            font-weight: 600;
+            color: #1a3c34;
+            margin-bottom: 12px;
+            font-size: 0.9rem;
+        }
+
+        .rt-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .rt-item:hover {
+            transform: translateX(-5px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .rt-name {
+            font-weight: 500;
+            color: #1a3c34;
+        }
+
+        .rt-count {
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+        }
+
+        .rt-count.low { background: #d4edda; color: #155724; }
+        .rt-count.medium { background: #fff3cd; color: #856404; }
+        .rt-count.high { background: #f8d7da; color: #721c24; }
+
+        /* ===== REFRESH BUTTON ===== */
+        .refresh-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #1a3c34 0%, #2d5a4e 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .refresh-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(26, 60, 52, 0.4);
+        }
+
+        .refresh-btn:active {
+            transform: translateY(0);
+        }
+
+        .refresh-btn.loading {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        /* ===== LOADING OVERLAY ===== */
+        .loading-overlay {
+            position: fixed;
+            top: 60px;
+            left: 0;
+            right: 0;
+            bottom: 50px;
+            background: rgba(255,255,255,0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .loading-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #e0e0e0;
+            border-top: 4px solid #1a3c34;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            margin-top: 15px;
+            color: #1a3c34;
+            font-weight: 500;
+        }
+
+        /* ===== FOOTER ===== */
+        .footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 50px;
+            background: linear-gradient(135deg, #1a3c34 0%, #2d5a4e 100%);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            z-index: 1000;
+        }
+
+        /* ===== POPUP STYLES ===== */
+        .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+
+        .popup-header {
+            font-weight: 700;
+            font-size: 1rem;
+            color: #1a3c34;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #2ecc71;
+        }
+
+        .popup-count {
+            font-weight: 600;
+            color: #27ae60;
+            margin-bottom: 10px;
+        }
+
+        .popup-list {
+            font-size: 0.85rem;
+            color: #555;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .popup-list-item {
+            padding: 3px 0;
+            border-bottom: 1px dashed #eee;
+        }
+
+        .popup-list-item:last-child {
+            border-bottom: none;
+        }
+
+        /* ===== LAST UPDATE ===== */
+        .last-update {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #888;
+            margin-top: 15px;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 0.9rem;
+                padding: 0 20px;
+            }
+
+            .sidebar {
+                width: 280px;
+            }
+
+            .toggle-sidebar.active {
+                right: 295px;
+            }
+
+            .stats-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <h1>Peta Sebaran Sampah Organik RW 10 - Cacaban</h1>
+    </header>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <p class="loading-text">Memuat data...</p>
+    </div>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Map Container -->
+        <div id="map"></div>
+    </div>
+
+    <!-- Toggle Sidebar Button -->
+    <button class="toggle-sidebar" id="toggleSidebar">☰</button>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            Dashboard RW 10
+        </div>
+        <div class="sidebar-content">
+            <!-- Statistics -->
+            <div class="stats-container">
+                <div class="stat-card">
+                    <div class="stat-number" id="totalSources">0</div>
+                    <div class="stat-label">Total Sumber</div>
+                </div>
+                <div class="stat-card secondary">
+                    <div class="stat-number" id="totalRT">0</div>
+                    <div class="stat-label">RT Terdata</div>
+                </div>
+            </div>
+
+            <!-- Legend -->
+            <div class="legend">
+                <div class="legend-title">Legenda Kepadatan</div>
+                <div class="legend-item">
+                    <div class="legend-color green"></div>
+                    <span>Rendah (1-10 sumber)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color yellow"></div>
+                    <span>Sedang (11-25 sumber)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color red"></div>
+                    <span>Padat (&gt; 25 sumber)</span>
+                </div>
+            </div>
+
+            <!-- RT List -->
+            <div class="rt-list">
+                <div class="rt-list-title">Ringkasan Per RT</div>
+                <div id="rtListContent">
+                    <!-- Dynamically populated -->
+                </div>
+            </div>
+
+            <!-- Refresh Button -->
+            <button class="refresh-btn" id="refreshBtn" onclick="fetchData()">
+                <span>Refresh Data</span>
+            </button>
+
+            <!-- Last Update -->
+            <div class="last-update" id="lastUpdate">
+                Belum ada data
+            </div>
+        </div>
+    </aside>
+
+    <!-- Footer -->
+    <footer class="footer">
+        &copy; 2026 KKN-UGM RW 10 Cacaban | Real-time
+    </footer>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // ===== KONFIGURASI =====
+        const API_URL = 'https://sheetdb.io/api/v1/z1edqbry2aefn?sheet=olahan';
+        const AUTO_REFRESH_INTERVAL = 30000; // 30 detik
+
+        // Koordinat RT (statis)
+        const RT_COORDINATES = {
+            'RT 01': { lat: -7.478971, lng: 110.211438 },
+            'RT 02': { lat: -7.478292, lng: 110.211197 },
+            'RT 03': { lat: -7.477994, lng: 110.211742 },
+            'RT 04': { lat: -7.477342, lng: 110.211615 },
+            'RT 05': { lat: -7.477474, lng: 110.210767 },
+            'RT 06': { lat: -7.477951, lng: 110.210685 },
+            'RT 07': { lat: -7.477483, lng: 110.210553 },
+            'RT 08': { lat: -7.477519, lng: 110.210138 }
+        };
+
+        // Variabel global
+        let map;
+        let markers = [];
+        let autoRefreshTimer;
+
+        // ===== INISIALISASI PETA =====
+        function initMap() {
+            // Center peta di tengah RW 10
+            const centerLat = -7.4779;
+            const centerLng = 110.2110;
+
+            map = L.map('map', {
+                center: [centerLat, centerLng],
+                zoom: 17,
+                maxZoom: 19,
+                zoomControl: true
+            });
+
+            // Tambahkan tile layer (OpenStreetMap)
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(map);
+        }
+
+        // ===== FUNGSI HITUNG WARNA =====
+        function getMarkerColor(count) {
+            if (count <= 10) {
+                return '#27ae60'; // Hijau (rendah)
+            } else if (count <= 25) {
+                return '#f39c12'; // Kuning (sedang)
+            } else {
+                return '#e74c3c'; // Merah (padat)
+            }
+        }
+
+        // ===== FUNGSI KLASIFIKASI =====
+        function getCountClass(count) {
+            if (count <= 10) return 'low';
+            if (count <= 25) return 'medium';
+            return 'high';
+        }
+
+        // ===== FUNGSI HITUNG RADIUS =====
+        function getMarkerRadius(count) {
+            return 15 + (count * 1.5);
+        }
+
+        // ===== FUNGSI FETCH DATA =====
+        async function fetchData() {
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            const refreshBtn = document.getElementById('refreshBtn');
+
+            try {
+                // Tampilkan loading
+                loadingOverlay.classList.add('active');
+                refreshBtn.classList.add('loading');
+                refreshBtn.disabled = true;
+
+                // Fetch data dari API
+                const response = await fetch(API_URL);
+                const data = await response.json();
+
+                // Proses data
+                processData(data);
+
+                // Update last update time
+                const now = new Date();
+                document.getElementById('lastUpdate').textContent =
+                    'Terakhir diperbarui: ' + now.toLocaleTimeString('id-ID');
+
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                alert('Gagal memuat data. Silakan coba lagi.');
+            } finally {
+                // Sembunyikan loading
+                loadingOverlay.classList.remove('active');
+                refreshBtn.classList.remove('loading');
+                refreshBtn.disabled = false;
+            }
+        }
+
+        // ===== FUNGSI PROSES DATA =====
+        function processData(data) {
+            // Hapus marker lama
+            clearMarkers();
+
+            // Kolom RT dari spreadsheet
+            const rtColumn = 'Di RT mana lokasi usaha/warung/kegiatan Anda yang menghasilkan sampah organik?';
+            const nameColumn = 'Nama Lengkap';
+
+            // Kelompokkan data per RT
+            const rtData = {};
+
+            data.forEach(function(item) {
+                const rtValue = item[rtColumn];
+                const nama = item[nameColumn];
+
+                if (rtValue && nama) {
+                    // Normalisasi nama RT
+                    let rtName = rtValue.trim();
+
+                    // Pastikan format RT konsisten
+                    const rtMatch = rtName.match(/RT\s*0?(\d+)/i);
+                    if (rtMatch) {
+                        const rtNumber = rtMatch[1].padStart(2, '0');
+                        rtName = 'RT ' + rtNumber;
+                    }
+
+                    if (!rtData[rtName]) {
+                        rtData[rtName] = [];
+                    }
+                    rtData[rtName].push(nama);
+                }
+            });
+
+            // Update statistik
+            updateStatistics(rtData);
+
+            // Buat marker untuk setiap RT
+            Object.keys(RT_COORDINATES).forEach(function(rtName) {
+                const sources = rtData[rtName] || [];
+                const count = sources.length;
+
+                if (count > 0) {
+                    createMarker(rtName, count, sources);
+                }
+            });
+
+            // Update RT list di sidebar
+            updateRTList(rtData);
+        }
+
+        // ===== FUNGSI HAPUS MARKER =====
+        function clearMarkers() {
+            markers.forEach(function(marker) {
+                map.removeLayer(marker);
+            });
+            markers = [];
+        }
+
+        // ===== FUNGSI BUAT MARKER =====
+        function createMarker(rtName, count, sources) {
+            const coords = RT_COORDINATES[rtName];
+            if (!coords) return;
+
+            const color = getMarkerColor(count);
+            const radius = getMarkerRadius(count);
+
+            // Buat circle marker
+            const marker = L.circleMarker([coords.lat, coords.lng], {
+                radius: radius,
+                fillColor: color,
+                color: '#fff',
+                weight: 3,
+                opacity: 1,
+                fillOpacity: 0.8
+            });
+
+            // Buat konten popup
+            const popupContent = '<div class="popup-header">RT ' + rtName.replace('RT ', '') + '</div>' +
+                '<div class="popup-count">Jumlah Sumber Sampah Organik: ' + count + '</div>' +
+                '<div class="popup-list"><strong>Nama:</strong><br>' +
+                sources.map(function(s) { return '<div class="popup-list-item">' + s + '</div>'; }).join('') +
+                '</div>';
+
+            marker.bindPopup(popupContent, {
+                maxWidth: 250,
+                minWidth: 200
+            });
+
+            // Tambahkan efek hover
+            marker.on('mouseover', function() {
+                this.setStyle({ weight: 5, fillOpacity: 1 });
+            });
+
+            marker.on('mouseout', function() {
+                this.setStyle({ weight: 3, fillOpacity: 0.8 });
+            });
+
+            marker.addTo(map);
+            markers.push(marker);
+        }
+
+        // ===== FUNGSI UPDATE STATISTIK =====
+        function updateStatistics(rtData) {
+            let totalSources = 0;
+            let totalRT = 0;
+
+            Object.values(rtData).forEach(function(sources) {
+                if (sources.length > 0) {
+                    totalSources += sources.length;
+                    totalRT++;
+                }
+            });
+
+            // Animasi counter
+            animateCounter('totalSources', totalSources);
+            animateCounter('totalRT', totalRT);
+        }
+
+        // ===== FUNGSI ANIMASI COUNTER =====
+        function animateCounter(elementId, targetValue) {
+            const element = document.getElementById(elementId);
+            const startValue = parseInt(element.textContent) || 0;
+            const duration = 500;
+            const startTime = performance.now();
+
+            function update(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+
+                const currentValue = Math.floor(startValue + (targetValue - startValue) * progress);
+                element.textContent = currentValue;
+
+                if (progress < 1) {
+                    requestAnimationFrame(update);
+                }
+            }
+
+            requestAnimationFrame(update);
+        }
+
+        // ===== FUNGSI UPDATE RT LIST =====
+        function updateRTList(rtData) {
+            const container = document.getElementById('rtListContent');
+            container.innerHTML = '';
+
+            // Sort RT by name
+            const sortedRT = Object.keys(RT_COORDINATES).sort();
+
+            sortedRT.forEach(function(rtName) {
+                const sources = rtData[rtName] || [];
+                const count = sources.length;
+                const countClass = getCountClass(count);
+
+                const item = document.createElement('div');
+                item.className = 'rt-item';
+                item.innerHTML = '<span class="rt-name">' + rtName + '</span>' +
+                    '<span class="rt-count ' + countClass + '">' + count + ' sumber</span>';
+
+                // Klik untuk zoom ke RT
+                item.addEventListener('click', function() {
+                    const coords = RT_COORDINATES[rtName];
+                    if (coords) {
+                        map.setView([coords.lat, coords.lng], 18, { animate: true });
+                    }
+                });
+
+                container.appendChild(item);
+            });
+        }
+
+        // ===== FUNGSI TOGGLE SIDEBAR =====
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const toggleBtn = document.getElementById('toggleSidebar');
+
+            sidebar.classList.toggle('active');
+            toggleBtn.classList.toggle('active');
+
+            // Ubah ikon
+            if (sidebar.classList.contains('active')) {
+                toggleBtn.textContent = '\u2715';
+            } else {
+                toggleBtn.textContent = '\u2630';
+            }
+        }
+
+        // ===== EVENT LISTENERS =====
+        document.getElementById('toggleSidebar').addEventListener('click', toggleSidebar);
+
+        // ===== FUNGSI AUTO REFRESH =====
+        function startAutoRefresh() {
+            autoRefreshTimer = setInterval(function() {
+                console.log('Auto-refreshing data...');
+                fetchData();
+            }, AUTO_REFRESH_INTERVAL);
+        }
+
+        // ===== INISIALISASI APLIKASI =====
+        function init() {
+            initMap();
+            fetchData();
+            startAutoRefresh();
+        }
+
+        // Jalankan saat DOM ready
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
