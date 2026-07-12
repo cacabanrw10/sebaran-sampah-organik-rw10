@@ -513,13 +513,15 @@
             map = L.map('map', {
                 center: [centerLat, centerLng],
                 zoom: 17,
-                maxZoom: 19,
+                maxZoom: 18,
                 zoomControl: true
             });
 
             // Tambahkan tile layer (OpenStreetMap)
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; OpenStreetMap contributors'
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap, &copy; CartoDB',
+                maxZoom: 20,
+                maxNativeZoom: 19
             }).addTo(map);
         }
 
