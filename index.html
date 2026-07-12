@@ -396,6 +396,11 @@
                 grid-template-columns: 1fr;
             }
         }
+
+        /* ===== LEGEND - TAMBAHKAN WARNA ABU-ABU ===== */
+        .legend-item .legend-color.gray { 
+            background-color: #95a5a6; 
+        }
     </style>
 </head>
 <body>
@@ -440,6 +445,10 @@
             <!-- Legend -->
             <div class="legend">
                 <div class="legend-title">Legenda Kepadatan</div>
+                <div class="legend-item">
+                    <div class="legend-color gray"></div>
+                    <span>Belum ada data</span>
+                </div>
                 <div class="legend-item">
                     <div class="legend-color green"></div>
                     <span>Rendah (1-10 sumber)</span>
@@ -547,36 +556,41 @@
         }
 
         // ===== FUNGSI FETCH DATA =====
-        async function fetchData() {
+        async function fetchData(showLoading = true) {
             const loadingOverlay = document.getElementById('loadingOverlay');
             const refreshBtn = document.getElementById('refreshBtn');
-
+        
             try {
-                // Tampilkan loading
-                loadingOverlay.classList.add('active');
-                refreshBtn.classList.add('loading');
-                refreshBtn.disabled = true;
-
+                // Tampilkan loading hanya jika dipanggil dengan showLoading = true
+                if (showLoading) {
+                    loadingOverlay.classList.add('active');
+                    refreshBtn.classList.add('loading');
+                    refreshBtn.disabled = true;
+                }
+        
                 // Fetch data dari API
                 const response = await fetch(API_URL);
                 const data = await response.json();
-
+        
                 // Proses data
                 processData(data);
-
+        
                 // Update last update time
                 const now = new Date();
                 document.getElementById('lastUpdate').textContent =
                     'Terakhir diperbarui: ' + now.toLocaleTimeString('id-ID');
-
+        
             } catch (error) {
                 console.error('Error fetching data:', error);
-                alert('Gagal memuat data. Silakan coba lagi.');
+                // Tampilkan pesan error di sidebar tanpa mengganggu tampilan
+                showErrorMessage('Gagal memuat data. Menampilkan data statis.');
             } finally {
-                // Sembunyikan loading
-                loadingOverlay.classList.remove('active');
-                refreshBtn.classList.remove('loading');
-                refreshBtn.disabled = false;
+                // Sembunyikan loading hanya jika ditampilkan
+                if (showLoading) {
+                    loadingOverlay.classList.remove('active');
+                    refreshBtn.classList.remove('loading');
+                    refreshBtn.disabled = false;
+                }
             }
         }
 
@@ -584,53 +598,63 @@
         function processData(data) {
             // Hapus marker lama
             clearMarkers();
-
+        
             // Kolom RT dari spreadsheet
             const rtColumn = 'Di RT mana lokasi usaha/warung/kegiatan Anda yang menghasilkan sampah organik?';
             const nameColumn = 'Nama Lengkap';
-
+        
             // Kelompokkan data per RT
             const rtData = {};
-
-            data.forEach(function(item) {
-                const rtValue = item[rtColumn];
-                const nama = item[nameColumn];
-
-                if (rtValue && nama) {
-                    // Normalisasi nama RT
-                    let rtName = rtValue.trim();
-
-                    // Pastikan format RT konsisten
-                    const rtMatch = rtName.match(/RT\s*0?(\d+)/i);
-                    if (rtMatch) {
-                        const rtNumber = rtMatch[1].padStart(2, '0');
-                        rtName = 'RT ' + rtNumber;
-                    }
-
-                    if (!rtData[rtName]) {
-                        rtData[rtName] = [];
-                    }
-                    rtData[rtName].push(nama);
-                }
+        
+            // Inisialisasi semua RT dengan data kosong
+            Object.keys(RT_COORDINATES).forEach(function(rtName) {
+                rtData[rtName] = [];
             });
-
+        
+            // Proses data dari API jika ada
+            if (data && Array.isArray(data) && data.length > 0) {
+                data.forEach(function(item) {
+                    const rtValue = item[rtColumn];
+                    const nama = item[nameColumn];
+        
+                    if (rtValue && nama) {
+                        // Normalisasi nama RT
+                        let rtName = rtValue.trim();
+        
+                        // Pastikan format RT konsisten
+                        const rtMatch = rtName.match(/RT\s*0?(\d+)/i);
+                        if (rtMatch) {
+                            const rtNumber = rtMatch[1].padStart(2, '0');
+                            rtName = 'RT ' + rtNumber;
+                        }
+        
+                        // Cek apakah RT ada di koordinat
+                        if (RT_COORDINATES[rtName]) {
+                            if (!rtData[rtName]) {
+                                rtData[rtName] = [];
+                            }
+                            rtData[rtName].push(nama);
+                        }
+                    }
+                });
+            }
+        
             // Update statistik
             updateStatistics(rtData);
-
-            // Buat marker untuk setiap RT
+        
+            // Buat marker untuk setiap RT (termasuk yang data 0)
             Object.keys(RT_COORDINATES).forEach(function(rtName) {
                 const sources = rtData[rtName] || [];
                 const count = sources.length;
-
-                if (count > 0) {
-                    createMarker(rtName, count, sources);
-                }
+                
+                // Buat marker untuk semua RT, termasuk yang count = 0
+                createMarker(rtName, count, sources);
             });
-
+        
             // Update RT list di sidebar
             updateRTList(rtData);
         }
-
+                
         // ===== FUNGSI HAPUS MARKER =====
         function clearMarkers() {
             markers.forEach(function(marker) {
@@ -643,10 +667,17 @@
         function createMarker(rtName, count, sources) {
             const coords = RT_COORDINATES[rtName];
             if (!coords) return;
-
-            const color = getMarkerColor(count);
-            const radius = getMarkerRadius(count);
-
+        
+            // Untuk data 0, gunakan warna abu-abu dengan radius kecil
+            let color, radius;
+            if (count === 0) {
+                color = '#95a5a6'; // Abu-abu untuk data 0
+                radius = 10;
+            } else {
+                color = getMarkerColor(count);
+                radius = getMarkerRadius(count);
+            }
+        
             // Buat circle marker
             const marker = L.circleMarker([coords.lat, coords.lng], {
                 radius: radius,
@@ -656,28 +687,35 @@
                 opacity: 1,
                 fillOpacity: 0.8
             });
-
+        
             // Buat konten popup
-            const popupContent = '<div class="popup-header">RT ' + rtName.replace('RT ', '') + '</div>' +
-                '<div class="popup-count">Jumlah Sumber Sampah Organik: ' + count + '</div>' +
-                '<div class="popup-list"><strong>Nama:</strong><br>' +
-                sources.map(function(s) { return '<div class="popup-list-item">' + s + '</div>'; }).join('') +
-                '</div>';
-
+            let popupContent;
+            if (count === 0) {
+                popupContent = '<div class="popup-header">' + rtName + '</div>' +
+                    '<div class="popup-count" style="color: #95a5a6;">Belum ada data sampah organik</div>' +
+                    '<div style="font-size: 0.85rem; color: #888;">Belum ada sumber yang terdata</div>';
+            } else {
+                popupContent = '<div class="popup-header">' + rtName + '</div>' +
+                    '<div class="popup-count">Jumlah Sumber Sampah Organik: ' + count + '</div>' +
+                    '<div class="popup-list"><strong>Nama:</strong><br>' +
+                    sources.map(function(s) { return '<div class="popup-list-item">' + s + '</div>'; }).join('') +
+                    '</div>';
+            }
+        
             marker.bindPopup(popupContent, {
                 maxWidth: 250,
                 minWidth: 200
             });
-
+        
             // Tambahkan efek hover
             marker.on('mouseover', function() {
                 this.setStyle({ weight: 5, fillOpacity: 1 });
             });
-
+        
             marker.on('mouseout', function() {
                 this.setStyle({ weight: 3, fillOpacity: 0.8 });
             });
-
+        
             marker.addTo(map);
             markers.push(marker);
         }
@@ -721,24 +759,46 @@
             requestAnimationFrame(update);
         }
 
+        // ===== FUNGSI TAMPILKAN PESAN ERROR =====
+        function showErrorMessage(message) {
+            const container = document.getElementById('rtListContent');
+            const errorDiv = document.createElement('div');
+            errorDiv.style.cssText = 'padding: 15px; background: #f8d7da; border-radius: 8px; color: #721c24; font-size: 0.85rem; text-align: center;';
+            errorDiv.textContent = message;
+            container.innerHTML = '';
+            container.appendChild(errorDiv);
+            
+            // Update last update dengan pesan error
+            document.getElementById('lastUpdate').textContent = 
+                '⚠️ ' + message + ' - ' + new Date().toLocaleTimeString('id-ID');
+        }
+
         // ===== FUNGSI UPDATE RT LIST =====
         function updateRTList(rtData) {
             const container = document.getElementById('rtListContent');
             container.innerHTML = '';
-
+        
             // Sort RT by name
             const sortedRT = Object.keys(RT_COORDINATES).sort();
-
+        
             sortedRT.forEach(function(rtName) {
                 const sources = rtData[rtName] || [];
                 const count = sources.length;
-                const countClass = getCountClass(count);
-
+                let countClass, displayText;
+        
+                if (count === 0) {
+                    countClass = 'low';
+                    displayText = '0 sumber';
+                } else {
+                    countClass = getCountClass(count);
+                    displayText = count + ' sumber';
+                }
+        
                 const item = document.createElement('div');
                 item.className = 'rt-item';
                 item.innerHTML = '<span class="rt-name">' + rtName + '</span>' +
-                    '<span class="rt-count ' + countClass + '">' + count + ' sumber</span>';
-
+                    '<span class="rt-count ' + countClass + '">' + displayText + '</span>';
+        
                 // Klik untuk zoom ke RT
                 item.addEventListener('click', function() {
                     const coords = RT_COORDINATES[rtName];
@@ -746,7 +806,7 @@
                         map.setView([coords.lat, coords.lng], 18, { animate: true });
                     }
                 });
-
+        
                 container.appendChild(item);
             });
         }
@@ -774,14 +834,32 @@
         function startAutoRefresh() {
             autoRefreshTimer = setInterval(function() {
                 console.log('Auto-refreshing data...');
-                fetchData();
+                // Panggil fetchData dengan showLoading = false
+                fetchData(false);
             }, AUTO_REFRESH_INTERVAL);
         }
 
         // ===== INISIALISASI APLIKASI =====
         function init() {
             initMap();
-            fetchData();
+            
+            // Tampilkan peta dengan data kosong terlebih dahulu
+            const emptyData = {};
+            Object.keys(RT_COORDINATES).forEach(function(rtName) {
+                emptyData[rtName] = [];
+            });
+            processData(emptyData);
+            
+            // Update last update dengan status awal
+            document.getElementById('lastUpdate').textContent = 
+                'Menunggu data... - ' + new Date().toLocaleTimeString('id-ID');
+            
+            // Baru kemudian fetch data (tanpa loading overlay)
+            setTimeout(function() {
+                fetchData(false); // false = tanpa loading overlay
+            }, 500);
+            
+            // Start auto refresh
             startAutoRefresh();
         }
 
