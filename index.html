@@ -214,10 +214,10 @@
             border-radius: 12px;
             padding: 15px;
             margin-bottom: 20px;
-            max-height: 250px;
-            overflow-y: auto;
+            /* HAPUS: max-height: 250px; */
+            /* HAPUS: overflow-y: auto; */
         }
-
+        
         .rt-list-title {
             font-weight: 600;
             color: #1a3c34;
@@ -227,7 +227,7 @@
             justify-content: space-between;
             align-items: center;
         }
-
+        
         .edit-toggle-btn {
             padding: 4px 12px;
             background: #3498db;
@@ -239,66 +239,69 @@
             font-family: 'Poppins', sans-serif;
             transition: all 0.3s ease;
         }
-
+        
         .edit-toggle-btn:hover {
             background: #2980b9;
             transform: scale(1.05);
         }
-
+        
         .edit-toggle-btn.active {
             background: #e74c3c;
         }
-
+        
         .rt-item {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 10px;
+            padding: 8px 12px; /* Ganti dari 10px */
             background: white;
             border-radius: 8px;
-            margin-bottom: 8px;
-            font-size: 0.85rem;
+            margin-bottom: 6px; /* Ganti dari 8px */
+            font-size: 0.82rem; /* Ganti dari 0.85rem */
             transition: transform 0.2s ease, box-shadow 0.2s ease;
             cursor: pointer;
         }
-
+        
         .rt-item:hover {
-            transform: translateX(-5px);
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transform: translateX(-3px); /* Ganti dari -5px */
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08); /* Ganti dari 0 4px 12px rgba(0,0,0,0.1) */
         }
-
+        
         .rt-item.editable {
             border: 2px dashed #3498db;
             background: #ebf5fb;
             cursor: crosshair;
         }
-
+        
         .rt-item.editable:hover {
             transform: scale(1.02);
             box-shadow: 0 4px 20px rgba(52, 152, 219, 0.3);
         }
-
+        
         .rt-name {
             font-weight: 500;
             color: #1a3c34;
+            font-size: 0.85rem;
         }
-
+        
         .rt-count {
             font-weight: 600;
-            padding: 4px 12px;
+            padding: 2px 10px; /* Ganti dari 4px 12px */
             border-radius: 20px;
-            font-size: 0.8rem;
+            font-size: 0.75rem; /* Ganti dari 0.8rem */
+            white-space: nowrap;
         }
-
+        
         .rt-count.low { background: #d4edda; color: #155724; }
         .rt-count.medium { background: #fff3cd; color: #856404; }
         .rt-count.high { background: #f8d7da; color: #721c24; }
         .rt-count.zero { background: #e9ecef; color: #6c757d; }
-
+        
         .rt-coord {
-            font-size: 0.7rem;
-            color: #888;
+            font-size: 0.65rem; /* TAMBAHKAN ini */
+            color: #999; /* TAMBAHKAN ini */
             font-weight: 400;
+            margin-top: 1px;
         }
 
         /* ===== REFRESH BUTTON ===== */
@@ -553,9 +556,7 @@
                 <div id="rtListContent">
                     <!-- Dynamically populated -->
                 </div>
-                <div style="font-size:0.7rem; color:#888; margin-top:8px; text-align:center;">
-                    💡 Klik RT untuk zoom. Klik "Edit Titik" lalu klik peta untuk mengubah koordinat.
-                </div>
+                
             </div>
 
             <!-- Refresh Button -->
@@ -995,9 +996,9 @@
         function updateRTList(rtData) {
             const container = document.getElementById('rtListContent');
             container.innerHTML = '';
-
+        
             const sortedRT = Object.keys(rtCoordinates).sort();
-
+        
             sortedRT.forEach(function(rtName) {
                 const sources = rtData[rtName] || [];
                 const count = sources.length;
@@ -1005,7 +1006,7 @@
                 const displayText = count === 0 ? '0 sumber' : count + ' sumber';
                 const coords = rtCoordinates[rtName];
                 const coordText = coords ? coords.lat.toFixed(6) + ', ' + coords.lng.toFixed(6) : '';
-
+        
                 const item = document.createElement('div');
                 item.className = 'rt-item';
                 item.dataset.rt = rtName;
@@ -1015,22 +1016,20 @@
                         '<div class="rt-coord">' + coordText + '</div>' +
                     '</div>' +
                     '<span class="rt-count ' + countClass + '">' + displayText + '</span>';
-
+        
                 item.addEventListener('click', function() {
                     if (isEditMode) {
-                        // Jika dalam mode edit, pilih RT ini
                         if (selectedRT !== rtName) {
                             enterEditMode(rtName);
                         }
                     } else {
-                        // Zoom ke RT
                         const coords = rtCoordinates[rtName];
                         if (coords) {
                             map.setView([coords.lat, coords.lng], 18, { animate: true });
                         }
                     }
                 });
-
+        
                 container.appendChild(item);
             });
         }
