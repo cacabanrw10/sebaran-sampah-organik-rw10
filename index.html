@@ -518,17 +518,19 @@
             // Center peta di tengah RW 10
             const centerLat = -7.4779;
             const centerLng = 110.2110;
-
+        
             map = L.map('map', {
                 center: [centerLat, centerLng],
                 zoom: 17,
-                maxZoom: 19,
+                maxZoom: 19, // Batasi zoom maksimal untuk mencegah abu-abu
+                minZoom: 14,
                 zoomControl: true
             });
-
-            // Tambahkan tile layer (OpenStreetMap)
+        
+            // Tambahkan tile layer (OpenStreetMap) dengan maxZoom 19
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; OpenStreetMap contributors'
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 19
             }).addTo(map);
         }
 
