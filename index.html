@@ -897,44 +897,59 @@
     ============================================================ */
     async function updateRTCoordinate(rt, coordStr) {
       showLoading('Memperbarui koordinat ' + rt + '...');
-
+    
       try {
-        const response = await fetch(API_UPDATE + '?sheet=master', {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({
-            data: [
-              { RT: rt, Koordinat: coordStr }
-            ]
-          })
-        });
-
+        const response = await fetch(
+          API_UPDATE + '/RT/' + encodeURIComponent(rt) + '?sheet=master',
+          {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              data: {
+                Koordinat: coordStr
+              }
+            })
+          }
+        );
+    
         if (!response.ok) {
-          throw new Error('HTTP ' + response.status);
+          const errorText = await response.text();
+          throw new Error(
+            'HTTP ' + response.status + ': ' + errorText
+          );
         }
-
+    
         const result = await response.json();
-
-        // Update variabel lokal
+        console.log('Update berhasil:', result);
+    
+        // Update data lokal
         koordinatRT[rt] = coordStr;
-
-        // Fetch ulang data master untuk memastikan sinkron
+    
+        // Ambil ulang data master dari SheetDB
         await fetchMaster();
-
-        // Refresh peta
+    
+        // Gambar ulang marker
         renderMarkers();
         updateSidebar();
-
-        showNotification('Titik ' + rt + ' berhasil dipindahkan!', 'success');
+    
+        showNotification(
+          'Titik ' + rt + ' berhasil dipindahkan!',
+          'success'
+        );
+    
       } catch (err) {
         console.error('Error updating RT coordinate:', err);
-        showNotification('Gagal memperbarui koordinat: ' + err.message, 'error');
+    
+        showNotification(
+          'Gagal memperbarui koordinat: ' + err.message,
+          'error'
+        );
+    
       } finally {
         hideLoading();
-        // Reset mode pindah
         resetMoveMode();
       }
     }
